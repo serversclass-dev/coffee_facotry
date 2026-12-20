@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'تعديل' if customer else 'زبون جديد' }} — قهوة اليمن{% endblock %}
+{% block page_title %}{{ 'تعديل بيانات الزبون' if customer else 'إضافة زبون جديد' }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('customers.index') }}" class="btn-shad btn-ghost btn-sm">
+  <i class="ri-arrow-right-s-line"></i> الزبائن
+</a>
+{% if customer %}
+<a href="{{ url_for('customers.detail', customer_id=customer.id) }}" class="btn-shad btn-outline btn-sm">
+  <i class="ri-eye-line"></i> عرض الملف
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6 col-md-8">
+
+    <!-- HEADER CARD -->
+    <div style="
+      display:flex;align-items:center;gap:14px;
+      padding:20px 24px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+      border-bottom:none;">
+      <div style="
+        width:44px;height:44px;border-radius:50%;
+        background:var(--bg-muted);border:1px solid var(--border);
+        display:flex;align-items:center;justify-content:center;
+        font-size:1.3rem;color:var(--fg-muted);">
+        <i class="ri-user-{% if customer %}edit{% else %}add{% endif %}-line"></i>
+      </div>
+      <div>
+        <div style="font-size:1rem;font-weight:600;color:var(--fg);">
+          {{ 'تعديل: ' + customer.name if customer else 'زبون جديد' }}
+        </div>
+        <div style="font-size:0.8125rem;color:var(--fg-muted);">
+          {{ 'تحديث بيانات الزبون' if customer else 'أدخل بيانات الزبون الجديد' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM CARD -->
+    <div class="form-box" style="border-radius:0 0 var(--radius-lg) var(--radius-lg);">
+      <form method="POST"
+            action="{{ url_for('customers.edit_customer', customer_id=customer.id) if customer else url_for('customers.new_customer') }}">
+
+        <!-- Name -->
+        <div class="form-row">
+          <label class="form-label" for="inp-name">
+            اسم الزبون <span style="color:var(--destructive)">*</span>
+          </label>
+          <input
+            type="text"
+            id="inp-name"
+            name="name"
+            class="input-shad"
+            placeholder="مثال: أحمد محمد علي"
+            value="{{ customer.name if customer else '' }}"
+            required
+            autofocus
+          >
+        </div>
+
+        <!-- Phone -->
+        <div class="form-row">
+          <label class="form-label" for="inp-phone">رقم الهاتف</label>
+          <div style="position:relative;">
+            <i class="ri-phone-line" style="
+              position:absolute;right:11px;top:50%;
+              transform:translateY(-50%);
+              color:var(--fg-muted);font-size:0.95rem;
+              pointer-events:none;"></i>
+            <input
+              type="text"
+              id="inp-phone"
+              name="phone"
+              class="input-shad"
+              style="padding-right:36px;"
+              placeholder="مثال: 777123456"
+              value="{{ customer.phone if customer else '' }}"
+            >
+          </div>
+          <div class="form-hint">اختياري — يستخدم للتواصل مع الزبون</div>
+        </div>
+
+        <!-- Address -->
+        <div class="form-row">
+          <label class="form-label" for="inp-address">العنوان</label>
+          <div style="position:relative;">
+            <i class="ri-map-pin-line" style="
+              position:absolute;right:11px;top:12px;
+              color:var(--fg-muted);font-size:0.95rem;
+              pointer-events:none;"></i>
+            <textarea
+              id="inp-address"
+              name="address"
+              class="textarea-shad"
+              style="padding-right:36px;min-height:72px;"
+              placeholder="مثال: صنعاء — حده — شارع..."
+            >{{ customer.address if customer else '' }}</textarea>
+          </div>
+          <div class="form-hint">اختياري</div>
+        </div>
+
+        <hr class="separator">
+
+        <!-- ACTIONS -->
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="btn-shad btn-default" style="flex:1;">
+            <i class="ri-{% if customer %}save-line{% else %}user-add-line{% endif %}"></i>
+            {{ 'حفظ التعديلات' if customer else 'إضافة الزبون' }}
+          </button>
+          <a href="{{ url_for('customers.detail', customer_id=customer.id) if customer else url_for('customers.index') }}"
+             class="btn-shad btn-outline">
+            إلغاء
+          </a>
+        </div>
+
+      </form>
+    </div>
+
+    {% if customer %}
+    <!-- DANGER ZONE -->
+    <div class="card-shad" style="margin-top:16px;border-color:hsl(0 72% 88%);">
+      <div class="card-header" style="background:var(--destructive-muted);">
+        <div class="card-header-left">
+          <i class="ri-error-warning-line" style="color:var(--destructive);"></i>
+          <div class="card-title" style="color:var(--destructive);">منطقة الخطر</div>
+        </div>
+      </div>
+      <div class="card-content">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.875rem;font-weight:500;color:var(--fg);">حذف الزبون</div>
+            <div style="font-size:0.8125rem;color:var(--fg-muted);">
+              سيتم حذف جميع بيانات الزبون وفواتيره بشكل نهائي
+            </div>
+          </div>
+          <form method="POST"
+                action="{{ url_for('customers.delete_customer', customer_id=customer.id) }}">
+            <button type="submit"
+                    class="btn-shad btn-destructive btn-sm"
+                    data-confirm="هل أنت متأكد من حذف {{ customer.name }}؟ لا يمكن التراجع.">
+              <i class="ri-delete-bin-line"></i> حذف نهائي
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

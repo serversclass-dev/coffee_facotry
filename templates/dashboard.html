@@ -1,0 +1,393 @@
+{% extends 'base.html' %}
+
+{% block title %}لوحة التحكم — قهوة اليمن{% endblock %}
+{% block page_title %}لوحة التحكم{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('factory.new_order') }}" class="btn-shad btn-outline btn-sm">
+  <i class="ri-store-2-line"></i> شراء من المصنع
+</a>
+<a href="{{ url_for('sales.new_sale') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-add-line"></i> فاتورة بيع
+</a>
+{% endblock %}
+
+{% block content %}
+{% set net = customers_debt - factory_debt %}
+
+<!-- ── STAT CARDS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">ما عليك للمصنع</span>
+        <div class="stat-icon-wrap"><i class="ri-building-2-line"></i></div>
+      </div>
+      <div class="stat-value" id="cnt-factory">{{ "{:,.0f}".format(factory_debt) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+      <div class="sparkline-wrap"><div id="spark-factory"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card stat-success">
+      <div class="stat-header">
+        <span class="stat-label">ما لك من الزبائن</span>
+        <div class="stat-icon-wrap"><i class="ri-group-line"></i></div>
+      </div>
+      <div class="stat-value" id="cnt-customers">{{ "{:,.0f}".format(customers_debt) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+      <div class="sparkline-wrap"><div id="spark-customers"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card {% if net >= 0 %}stat-gold{% else %}stat-danger{% endif %}">
+      <div class="stat-header">
+        <span class="stat-label">صافي الميزان</span>
+        <div class="stat-icon-wrap"><i class="ri-scales-line"></i></div>
+      </div>
+      <div class="stat-value" id="cnt-net">{{ "{:,.0f}".format(net) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+      <div class="sparkline-wrap"><div id="spark-net"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">عدد الزبائن</span>
+        <div class="stat-icon-wrap"><i class="ri-user-3-line"></i></div>
+      </div>
+      <div class="stat-value" id="cnt-clients">{{ customers_count }}</div>
+      <div class="stat-sub">زبون مسجل</div>
+      <div class="sparkline-wrap"><div id="spark-clients"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CHARTS ROW ── -->
+<div class="row g-4 mb-4">
+
+  <!-- Sales vs Purchases Donut -->
+  <div class="col-lg-4">
+    <div class="card-shad h-100">
+      <div class="card-header">
+        <div class="card-header-left">
+          <i class="ri-pie-chart-2-line" style="color:var(--gold);font-size:1.05rem;"></i>
+          <div class="card-title">توزيع الذمم المالية</div>
+        </div>
+      </div>
+      <div class="card-content" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <div id="donut-chart" style="width:100%;max-width:260px;"></div>
+        <div style="display:flex;gap:20px;justify-content:center;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div style="width:10px;height:10px;border-radius:50%;background:hsl(0,72%,51%);"></div>
+            <span style="font-size:0.8rem;color:var(--fg-muted);">ديون المصنع</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div style="width:10px;height:10px;border-radius:50%;background:hsl(142,76%,36%);"></div>
+            <span style="font-size:0.8rem;color:var(--fg-muted);">ديون الزبائن</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent sales bar chart -->
+  <div class="col-lg-8">
+    <div class="card-shad h-100">
+      <div class="card-header">
+        <div class="card-header-left">
+          <i class="ri-bar-chart-grouped-line" style="color:var(--gold);font-size:1.05rem;"></i>
+          <div>
+            <div class="card-title">آخر المبيعات والمشتريات</div>
+            <div class="card-desc">أحدث 7 عمليات مقارنةً</div>
+          </div>
+        </div>
+      </div>
+      <div class="card-content">
+        <canvas id="bar-chart" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── INVENTORY STRIP ── -->
+<div class="card-shad mb-4">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-box-3-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div class="card-title">المخزون الحالي</div>
+    </div>
+    <a href="{{ url_for('inventory.index') }}" class="btn-shad btn-ghost btn-sm">
+      عرض الكل <i class="ri-arrow-left-s-line"></i>
+    </a>
+  </div>
+  <div class="card-content">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius);">
+          <div style="width:40px;height:40px;border-radius:var(--radius-sm);background:var(--bg-muted);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">⚖️</div>
+          <div style="flex:1;">
+            <div style="font-size:0.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted);margin-bottom:4px;">بالكيلو</div>
+            <div style="font-size:1.5rem;font-weight:700;color:var(--fg);line-height:1;">
+              {{ "{:,.1f}".format(total_kg) }}
+              <span style="font-size:0.8rem;font-weight:400;color:var(--fg-muted);">كيلو</span>
+            </div>
+            <div class="progress-bar-wrap" style="margin-top:8px;">
+              <div class="progress-bar-fill" data-pct="{% if total_kg > 0 %}{{ [total_kg / 500 * 100, 100] | min | round }}{% else %}0{% endif %}" style="width:0%;background:var(--gold);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius);">
+          <div style="width:40px;height:40px;border-radius:var(--radius-sm);background:var(--gold-muted);border:1px solid hsl(38 65% 80%);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">📦</div>
+          <div style="flex:1;">
+            <div style="font-size:0.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted);margin-bottom:4px;">بالعبوات</div>
+            <div style="font-size:1.5rem;font-weight:700;color:var(--fg);line-height:1;">
+              {{ "{:,.0f}".format(total_pack) }}
+              <span style="font-size:0.8rem;font-weight:400;color:var(--fg-muted);">عبوة</span>
+            </div>
+            <div class="progress-bar-wrap" style="margin-top:8px;">
+              <div class="progress-bar-fill" data-pct="{% if total_pack > 0 %}{{ [total_pack / 200 * 100, 100] | min | round }}{% else %}0{% endif %}" style="width:0%;background:var(--gold);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── RECENT TABLES ── -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card-shad h-100">
+      <div class="card-header">
+        <div class="card-header-left">
+          <i class="ri-store-2-line" style="color:var(--destructive);font-size:1.05rem;"></i>
+          <div class="card-title">آخر مشتريات من المصنع</div>
+        </div>
+        <a href="{{ url_for('factory.orders') }}" class="btn-shad btn-ghost btn-xs">الكل</a>
+      </div>
+      {% if recent_factory %}
+      <div style="overflow-x:auto;">
+        <table class="tbl tbl-clickable">
+          <thead><tr><th>المنتج</th><th>الكمية</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+          <tbody>
+            {% for o in recent_factory %}
+            <tr onclick="location.href='{{ url_for('factory.order_detail', order_id=o.id) }}'">
+              <td style="font-weight:500;">{{ o.product.name }}</td>
+              <td>{{ "{:,.1f}".format(o.quantity) }} <span class="badge badge-{% if o.unit_type=='kg' %}kg{% else %}pack{% endif %}">{{ 'كيلو' if o.unit_type=='kg' else 'عبوة' }}</span></td>
+              <td class="money">{{ "{:,.0f}".format(o.total_amount) }} <span style="font-size:.7rem;color:var(--fg-muted);font-weight:400;">LYD</span></td>
+              <td>{% if o.is_paid %}<span class="badge badge-paid">مسدد</span>{% elif o.amount_paid>0 %}<span class="badge badge-partial">جزئي</span>{% else %}<span class="badge badge-debt">دين</span>{% endif %}</td>
+              <td style="color:var(--fg-muted);font-size:.8125rem;">{{ o.date.strftime('%d/%m/%Y') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i class="ri-store-2-line"></i></div>
+        <h4>لا توجد مشتريات</h4>
+        <p>لم يتم تسجيل أي فواتير شراء بعد</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-shad h-100">
+      <div class="card-header">
+        <div class="card-header-left">
+          <i class="ri-receipt-line" style="color:var(--success);font-size:1.05rem;"></i>
+          <div class="card-title">آخر المبيعات</div>
+        </div>
+        <a href="{{ url_for('sales.index') }}" class="btn-shad btn-ghost btn-xs">الكل</a>
+      </div>
+      {% if recent_sales %}
+      <div style="overflow-x:auto;">
+        <table class="tbl tbl-clickable">
+          <thead><tr><th>الزبون</th><th>المنتج</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+          <tbody>
+            {% for o in recent_sales %}
+            <tr onclick="location.href='{{ url_for('sales.detail', order_id=o.id) }}'">
+              <td style="font-weight:500;">{{ o.customer.name }}</td>
+              <td style="color:var(--fg-muted);font-size:.8125rem;">{{ o.product.name }}</td>
+              <td class="money">{{ "{:,.0f}".format(o.total_amount) }} <span style="font-size:.7rem;color:var(--fg-muted);font-weight:400;">LYD</span></td>
+              <td>{% if o.is_paid %}<span class="badge badge-paid">مسدد</span>{% elif o.amount_paid>0 %}<span class="badge badge-partial">جزئي</span>{% else %}<span class="badge badge-debt">دين</span>{% endif %}</td>
+              <td style="color:var(--fg-muted);font-size:.8125rem;">{{ o.date.strftime('%d/%m/%Y') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i class="ri-receipt-line"></i></div>
+        <h4>لا توجد مبيعات</h4>
+        <p>لم يتم تسجيل أي فواتير بيع بعد</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── TOP DEBTORS ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-alarm-warning-line" style="color:var(--warning);font-size:1.05rem;"></i>
+      <div class="card-title">أعلى الزبائن مديونية</div>
+    </div>
+    <a href="{{ url_for('customers.index') }}" class="btn-shad btn-ghost btn-xs">كل الزبائن</a>
+  </div>
+  <div class="card-content">
+    {% set has_debtors = top_debtors | selectattr('total_debt','gt',0) | list %}
+    {% if has_debtors %}
+    <div class="row g-3">
+      {% for c in top_debtors %}{% if c.total_debt > 0 %}
+      <div class="col-xl-4 col-md-6">
+        <a href="{{ url_for('customers.detail', customer_id=c.id) }}" style="text-decoration:none;">
+          <div class="debtor-card" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius);transition:border-color .15s,box-shadow .15s;cursor:pointer;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:36px;height:36px;border-radius:50%;background:var(--bg-muted);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.875rem;font-weight:600;color:var(--fg-muted);flex-shrink:0;">{{ c.name[0] }}</div>
+              <div>
+                <div style="font-weight:600;font-size:.875rem;color:var(--fg);">{{ c.name }}</div>
+                <div style="font-size:.75rem;color:var(--fg-muted);">{{ c.phone or '—' }}</div>
+              </div>
+            </div>
+            <div style="text-align:left;">
+              <div class="money money-red" style="font-size:.9375rem;">{{ "{:,.0f}".format(c.total_debt) }}</div>
+              <div style="font-size:.68rem;color:var(--fg-muted);">LYD</div>
+            </div>
+          </div>
+        </a>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon" style="background:var(--success-muted);border-color:hsl(142 76% 80%);">
+        <i class="ri-checkbox-circle-line" style="color:var(--success);"></i>
+      </div>
+      <h4>لا توجد ديون مستحقة</h4>
+      <p>جميع الزبائن سددوا مستحقاتهم 🎉</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+
+  /* ── COUNTER ANIMATION ── */
+  function animCount(id,target){
+    const el=document.getElementById(id);if(!el)return;
+    const obj={val:0};
+    gsap.to(obj,{val:target,duration:1.2,ease:'power2.out',
+      onUpdate(){el.textContent=Math.round(obj.val).toLocaleString('ar');}
+    });
+  }
+  animCount('cnt-factory',   {{ factory_debt }});
+  animCount('cnt-customers', {{ customers_debt }});
+  animCount('cnt-net',       {{ net }});
+  animCount('cnt-clients',   {{ customers_count }});
+
+  /* ── SIDEBAR NET ── */
+  const netEl=document.getElementById('sidebar-net');
+  if(netEl){
+    const net={{ net }};
+    netEl.textContent=net.toLocaleString('ar')+' LYD';
+    netEl.style.color=net>=0?'var(--success)':'var(--destructive)';
+  }
+
+  /* ── SPARKLINES (ApexCharts) ── */
+  const sparkOpts=(color,vals)=>({
+    chart:{type:'area',height:40,sparkline:{enabled:true},animations:{enabled:true,easing:'easeinout',speed:800}},
+    series:[{data:vals}],
+    stroke:{curve:'smooth',width:2},
+    fill:{type:'gradient',gradient:{shadeIntensity:1,opacityFrom:.35,opacityTo:.0,stops:[0,100]}},
+    colors:[color],
+    tooltip:{enabled:false},
+  });
+
+  const factoryVals = [
+    {% for o in recent_factory %}{{ o.total_amount }}{% if not loop.last %},{% endif %}{% endfor %}
+  ].reverse();
+  const salesVals = [
+    {% for o in recent_sales %}{{ o.total_amount }}{% if not loop.last %},{% endif %}{% endfor %}
+  ].reverse();
+
+  if(factoryVals.length>1) new ApexCharts(document.getElementById('spark-factory'), sparkOpts('hsl(0,72%,51%)',factoryVals)).render();
+  if(salesVals.length>1)   new ApexCharts(document.getElementById('spark-customers'), sparkOpts('hsl(142,76%,36%)',salesVals)).render();
+
+  const netVals=salesVals.map((v,i)=>v-(factoryVals[i]||0));
+  if(netVals.length>1) new ApexCharts(document.getElementById('spark-net'), sparkOpts('hsl(38,65%,48%)',netVals)).render();
+
+  const clientsVals=[1,2,2,3,{{ [customers_count - 2, 1] | max }},{{ [customers_count - 1, 1] | max }},{{ customers_count }}];
+  new ApexCharts(document.getElementById('spark-clients'), sparkOpts('hsl(240,5.9%,10%)',clientsVals)).render();
+
+  /* ── DONUT CHART (ApexCharts) ── */
+  const donut=new ApexCharts(document.getElementById('donut-chart'),{
+    chart:{type:'donut',height:220,animations:{animateGradually:{enabled:true,delay:100},dynamicAnimation:{enabled:true,speed:500}}},
+    series:[{{ factory_debt }},{{ customers_debt }}],
+    labels:['ديون المصنع','ديون الزبائن'],
+    colors:['hsl(0,72%,51%)','hsl(142,76%,36%)'],
+    dataLabels:{enabled:false},
+    plotOptions:{pie:{donut:{size:'72%',labels:{show:true,total:{show:true,label:'الإجمالي',fontSize:'13px',fontFamily:"'Tajawal','Inter',sans-serif",color:'hsl(240,3.8%,46.1%)',formatter:function(w){const t=w.globals.seriesTotals.reduce((a,b)=>a+b,0);return t.toLocaleString('ar');}}}}}},
+    legend:{show:false},
+    tooltip:{style:{fontFamily:"'Tajawal','Inter',sans-serif"}},
+    stroke:{width:0},
+  });
+  donut.render();
+
+  /* ── BAR CHART (Chart.js) ── */
+  const salesLabels=[{% for o in recent_sales %}'{{ o.date.strftime("%d/%m") }}'{% if not loop.last %},{% endif %}{% endfor %}].reverse();
+  const salesData=[{% for o in recent_sales %}{{ o.total_amount }}{% if not loop.last %},{% endif %}{% endfor %}].reverse();
+  const factoryLabels=[{% for o in recent_factory %}'{{ o.date.strftime("%d/%m") }}'{% if not loop.last %},{% endif %}{% endfor %}].reverse();
+  const factoryData=[{% for o in recent_factory %}{{ o.total_amount }}{% if not loop.last %},{% endif %}{% endfor %}].reverse();
+
+  const allLabels=[...new Set([...salesLabels,...factoryLabels])].slice(-7);
+
+  const barCtx=document.getElementById('bar-chart');
+  if(barCtx && (salesData.length||factoryData.length)){
+    new Chart(barCtx,{
+      type:'bar',
+      data:{
+        labels:allLabels,
+        datasets:[
+          {label:'مبيعات',data:salesData.slice(-7),backgroundColor:'hsl(142,76%,36%,0.75)',borderRadius:6,borderSkipped:false},
+          {label:'مشتريات',data:factoryData.slice(-7),backgroundColor:'hsl(0,72%,51%,0.65)',borderRadius:6,borderSkipped:false},
+        ]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:true,
+        plugins:{
+          legend:{display:true,position:'top',align:'end',labels:{boxWidth:10,boxHeight:10,borderRadius:5,usePointStyle:true,pointStyle:'circle',font:{size:11,family:"'Tajawal','Inter',sans-serif"}}},
+          tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.y.toLocaleString('ar')+' LYD'}}
+        },
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:11,family:"'Tajawal','Inter',sans-serif"}}},
+          y:{grid:{color:'hsl(240,5.9%,93%)'},ticks:{font:{size:10,family:"'Tajawal','Inter',sans-serif"},callback:v=>v.toLocaleString('ar')}},
+        },
+        animation:{duration:800,easing:'easeInOutQuart'},
+      }
+    });
+  }
+
+  /* ── DEBTOR CARD HOVER ── */
+  document.querySelectorAll('.debtor-card').forEach(card=>{
+    card.addEventListener('mouseenter',()=>{card.style.borderColor='var(--border-strong)';card.style.boxShadow='var(--shadow-md)';});
+    card.addEventListener('mouseleave',()=>{card.style.borderColor='var(--border)';card.style.boxShadow='none';});
+  });
+
+  /* ── TIPPY on stat values ── */
+  tippy('#cnt-factory',{content:'إجمالي ما عليك للمصنع من ديون',placement:'top'});
+  tippy('#cnt-customers',{content:'إجمالي ما يدين لك به الزبائن',placement:'top'});
+  tippy('#cnt-net',{content:'الفرق: ديون الزبائن − ديون المصنع',placement:'top'});
+});
+</script>
+{% endblock %}

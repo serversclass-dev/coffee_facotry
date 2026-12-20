@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+
+{% block title %}منتج جديد — قهوة اليمن{% endblock %}
+{% block page_title %}إضافة منتج جديد{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('factory.products') }}" class="btn-shad btn-ghost btn-sm">
+  <i class="ri-arrow-right-s-line"></i> المنتجات
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-5 col-md-8">
+
+    <!-- HEADER -->
+    <div style="
+      display:flex;align-items:center;gap:14px;
+      padding:20px 24px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+      border-bottom:none;">
+      <div style="
+        width:44px;height:44px;border-radius:var(--radius-sm);
+        background:var(--gold-muted);border:1px solid hsl(38 65% 80%);
+        display:flex;align-items:center;justify-content:center;
+        font-size:1.2rem;color:var(--gold);">
+        <i class="ri-price-tag-3-line"></i>
+      </div>
+      <div>
+        <div style="font-size:1rem;font-weight:600;color:var(--fg);">منتج جديد</div>
+        <div style="font-size:0.8125rem;color:var(--fg-muted);">
+          أضف منتجاً جديداً لقائمة المنتجات
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM -->
+    <div class="form-box" style="border-radius:0 0 var(--radius-lg) var(--radius-lg);">
+      <form method="POST" action="{{ url_for('factory.new_product') }}">
+
+        <!-- Name -->
+        <div class="form-row">
+          <label class="form-label" for="inp-name">
+            اسم المنتج <span style="color:var(--destructive)">*</span>
+          </label>
+          <input
+            type="text"
+            id="inp-name"
+            name="name"
+            class="input-shad"
+            placeholder="مثال: بون سادة، قهوة هيل..."
+            required
+            autofocus
+          >
+          <div class="form-hint">الاسم كما يظهر في الفواتير والتقارير</div>
+        </div>
+
+        <!-- Unit type -->
+        <div class="form-row">
+          <label class="form-label">
+            نوع الوحدة الافتراضية <span style="color:var(--destructive)">*</span>
+          </label>
+          <div style="display:flex;gap:10px;">
+
+            <label style="
+              flex:1;display:flex;align-items:center;gap:10px;
+              padding:12px 16px;
+              border:1px solid var(--border);
+              border-radius:var(--radius);
+              cursor:pointer;
+              transition:border-color .15s, background .15s;"
+              id="lbl-kg">
+              <input type="radio" name="unit_type" value="kg"
+                     id="radio-kg" checked
+                     style="accent-color:var(--gold);width:16px;height:16px;">
+              <div>
+                <div style="font-size:0.875rem;font-weight:600;color:var(--fg);">كيلو</div>
+                <div style="font-size:0.75rem;color:var(--fg-muted);">يُباع بالكيلوغرام</div>
+              </div>
+            </label>
+
+            <label style="
+              flex:1;display:flex;align-items:center;gap:10px;
+              padding:12px 16px;
+              border:1px solid var(--border);
+              border-radius:var(--radius);
+              cursor:pointer;
+              transition:border-color .15s, background .15s;"
+              id="lbl-pack">
+              <input type="radio" name="unit_type" value="pack"
+                     id="radio-pack"
+                     style="accent-color:var(--gold);width:16px;height:16px;">
+              <div>
+                <div style="font-size:0.875rem;font-weight:600;color:var(--fg);">عبوة</div>
+                <div style="font-size:0.75rem;color:var(--fg-muted);">يُباع بالعبوة</div>
+              </div>
+            </label>
+
+          </div>
+        </div>
+
+        <!-- Unit price -->
+        <div class="form-row">
+          <label class="form-label" for="inp-price">
+            السعر الافتراضي للوحدة
+          </label>
+          <div style="position:relative;">
+            <span style="
+              position:absolute;left:12px;top:50%;
+              transform:translateY(-50%);
+              font-size:0.8rem;color:var(--fg-muted);
+              pointer-events:none;">LYD</span>
+            <input
+              type="number"
+              id="inp-price"
+              name="unit_price"
+              step="0.001"
+              min="0"
+              placeholder="0.000"
+              class="input-shad"
+              style="padding-left:48px;"
+            >
+          </div>
+          <div class="form-hint">
+            سيتم تعبئته تلقائياً عند إنشاء فاتورة — يمكن تغييره لاحقاً
+          </div>
+        </div>
+
+        <!-- PREVIEW CHIP -->
+        <div id="preview-chip" style="
+          display:none;
+          align-items:center;gap:10px;
+          padding:12px 16px;
+          background:var(--gold-muted);
+          border:1px solid hsl(38 65% 80%);
+          border-radius:var(--radius);
+          margin-bottom:20px;">
+          <i class="ri-price-tag-3-line" style="color:var(--gold);font-size:1rem;"></i>
+          <div style="font-size:0.875rem;color:var(--fg);">
+            معاينة:
+            <strong id="preview-name" style="color:var(--gold);"></strong>
+            <span style="color:var(--fg-muted);margin-right:6px;">·</span>
+            <span id="preview-unit" style="color:var(--fg-muted);">كيلو</span>
+            <span style="color:var(--fg-muted);margin-right:4px;">·</span>
+            <span id="preview-price" style="color:var(--fg-muted);">—</span>
+            <span style="font-size:0.75rem;color:var(--fg-muted);"> LYD</span>
+          </div>
+        </div>
+
+        <hr class="separator">
+
+        <!-- ACTIONS -->
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="btn-shad btn-default" style="flex:1;">
+            <i class="ri-add-line"></i> إضافة المنتج
+          </button>
+          <a href="{{ url_for('factory.products') }}" class="btn-shad btn-outline">
+            إلغاء
+          </a>
+        </div>
+
+      </form>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nameInp  = document.getElementById('inp-name');
+  const priceInp = document.getElementById('inp-price');
+  const radioKg  = document.getElementById('radio-kg');
+  const radioPack= document.getElementById('radio-pack');
+  const lblKg    = document.getElementById('lbl-kg');
+  const lblPack  = document.getElementById('lbl-pack');
+  const chip     = document.getElementById('preview-chip');
+  const prevName = document.getElementById('preview-name');
+  const prevUnit = document.getElementById('preview-unit');
+  const prevPrice= document.getElementById('preview-price');
+
+  /* ── Radio label highlight ── */
+  function updateRadioStyle() {
+    if (radioKg.checked) {
+      lblKg.style.borderColor   = 'var(--gold)';
+      lblKg.style.background    = 'var(--gold-muted)';
+      lblPack.style.borderColor = 'var(--border)';
+      lblPack.style.background  = 'transparent';
+    } else {
+      lblPack.style.borderColor = 'var(--gold)';
+      lblPack.style.background  = 'var(--gold-muted)';
+      lblKg.style.borderColor   = 'var(--border)';
+      lblKg.style.background    = 'transparent';
+    }
+    updatePreview();
+  }
+
+  radioKg.addEventListener('change',   updateRadioStyle);
+  radioPack.addEventListener('change', updateRadioStyle);
+  updateRadioStyle();
+
+  /* ── Live preview ── */
+  function updatePreview() {
+    const name  = nameInp.value.trim();
+    const price = parseFloat(priceInp.value) || 0;
+    const unit  = radioKg.checked ? 'كيلو' : 'عبوة';
+
+    if (name) {
+      chip.style.display = 'flex';
+      prevName.textContent  = name;
+      prevUnit.textContent  = unit;
+      prevPrice.textContent = price > 0
+        ? price.toLocaleString('ar', { maximumFractionDigits: 3 })
+        : '—';
+    } else {
+      chip.style.display = 'none';
+    }
+  }
+
+  nameInp.addEventListener('input',   updatePreview);
+  priceInp.addEventListener('input',  updatePreview);
+});
+</script>
+{% endblock %}

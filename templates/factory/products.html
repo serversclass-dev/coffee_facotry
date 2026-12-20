@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+
+{% block title %}المنتجات — قهوة اليمن{% endblock %}
+{% block page_title %}المنتجات{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('factory.new_product') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-add-line"></i> منتج جديد
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي المنتجات</span>
+        <div class="stat-icon-wrap"><i class="ri-price-tag-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ products | length }}</div>
+      <div class="stat-sub">منتج مسجل</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-gold">
+      <div class="stat-header">
+        <span class="stat-label">منتجات بالكيلو</span>
+        <div class="stat-icon-wrap"><i class="ri-scales-line"></i></div>
+      </div>
+      <div class="stat-value">{{ products | selectattr('unit_type','eq','kg') | list | length }}</div>
+      <div class="stat-sub">نوع كيلو</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">منتجات بالعبوة</span>
+        <div class="stat-icon-wrap"><i class="ri-box-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ products | selectattr('unit_type','eq','pack') | list | length }}</div>
+      <div class="stat-sub">نوع عبوة</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── PRODUCTS GRID ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-price-tag-3-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">قائمة المنتجات</div>
+        <div class="card-desc">المنتجات المتاحة للشراء والبيع</div>
+      </div>
+    </div>
+    <a href="{{ url_for('factory.new_product') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-add-line"></i> إضافة
+    </a>
+  </div>
+
+  {% if products %}
+
+  <!-- Cards grid -->
+  <div class="card-content">
+    <div class="row g-3">
+      {% for p in products %}
+      <div class="col-lg-4 col-md-6">
+        <div style="
+          padding:20px;
+          background:var(--bg-subtle);
+          border:1px solid var(--border);
+          border-radius:var(--radius-lg);
+          transition:border-color .15s, box-shadow .15s;
+          position:relative;
+          overflow:hidden;"
+          class="product-card">
+
+          <!-- Top row -->
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="
+                width:40px;height:40px;
+                border-radius:var(--radius-sm);
+                background:var(--gold-muted);
+                border:1px solid hsl(38 65% 80%);
+                display:flex;align-items:center;justify-content:center;
+                font-size:1.1rem;color:var(--gold);
+                flex-shrink:0;">
+                <i class="ri-cup-line"></i>
+              </div>
+              <div>
+                <div style="font-size:0.9375rem;font-weight:600;color:var(--fg);">{{ p.name }}</div>
+                <div style="font-size:0.75rem;color:var(--fg-muted);margin-top:1px;">
+                  أضيف {{ p.created_at.strftime('%d/%m/%Y') }}
+                </div>
+              </div>
+            </div>
+            <span class="badge badge-{% if p.unit_type=='kg' %}kg{% else %}pack{% endif %}">
+              {{ 'كيلو' if p.unit_type=='kg' else 'عبوة' }}
+            </span>
+          </div>
+
+          <!-- Price row -->
+          <div style="
+            display:flex;align-items:center;justify-content:space-between;
+            padding:10px 14px;
+            background:var(--card);
+            border:1px solid var(--border);
+            border-radius:var(--radius-sm);
+            margin-bottom:14px;">
+            <span style="font-size:0.8rem;color:var(--fg-muted);">
+              السعر الافتراضي / {{ 'كيلو' if p.unit_type=='kg' else 'عبوة' }}
+            </span>
+            <span class="money" style="font-size:1rem;color:var(--gold);">
+              {{ "{:,.3f}".format(p.unit_price) }}
+              <span style="font-size:0.72rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+            </span>
+          </div>
+
+          <!-- Stats row -->
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <div style="
+              flex:1;text-align:center;
+              padding:8px;
+              background:var(--card);
+              border:1px solid var(--border);
+              border-radius:var(--radius-sm);">
+              <div style="font-size:1rem;font-weight:700;color:var(--fg);">
+                {{ p.factory_orders | length }}
+              </div>
+              <div style="font-size:0.68rem;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.04em;">
+                مشتريات
+              </div>
+            </div>
+            <div style="
+              flex:1;text-align:center;
+              padding:8px;
+              background:var(--card);
+              border:1px solid var(--border);
+              border-radius:var(--radius-sm);">
+              <div style="font-size:1rem;font-weight:700;color:var(--fg);">
+                {{ p.sale_orders | length }}
+              </div>
+              <div style="font-size:0.68rem;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.04em;">
+                مبيعات
+              </div>
+            </div>
+            <div style="
+              flex:1;text-align:center;
+              padding:8px;
+              background:var(--card);
+              border:1px solid var(--border);
+              border-radius:var(--radius-sm);">
+              {% if p.inventory %}
+                {% if p.unit_type == 'kg' %}
+                  <div style="font-size:1rem;font-weight:700;color:var(--fg);">
+                    {{ "{:,.1f}".format(p.inventory.quantity_kg) }}
+                  </div>
+                {% else %}
+                  <div style="font-size:1rem;font-weight:700;color:var(--fg);">
+                    {{ "{:,.0f}".format(p.inventory.quantity_pack) }}
+                  </div>
+                {% endif %}
+              {% else %}
+                <div style="font-size:1rem;font-weight:700;color:var(--fg-subtle);">—</div>
+              {% endif %}
+              <div style="font-size:0.68rem;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.04em;">
+                مخزون
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div style="display:flex;gap:6px;">
+            <a href="{{ url_for('factory.orders') }}?product={{ p.id }}"
+               class="btn-shad btn-ghost btn-xs" style="flex:1;justify-content:center;">
+              <i class="ri-file-list-3-line"></i> الفواتير
+            </a>
+            <a href="{{ url_for('inventory.index') }}"
+               class="btn-shad btn-ghost btn-xs" style="flex:1;justify-content:center;">
+              <i class="ri-box-3-line"></i> المخزون
+            </a>
+          </div>
+
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">
+      <i class="ri-price-tag-3-line"></i>
+    </div>
+    <h4>لا توجد منتجات</h4>
+    <p>لم يتم إضافة أي منتجات بعد. ابدأ بإضافة أول منتج.</p>
+    <a href="{{ url_for('factory.new_product') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-add-line"></i> إضافة أول منتج
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.product-card').forEach(card => {
+    card.addEventListener('mouseenter', () => {
+      card.style.borderColor = 'var(--border-strong)';
+      card.style.boxShadow   = 'var(--shadow-md)';
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.borderColor = 'var(--border)';
+      card.style.boxShadow   = 'none';
+    });
+  });
+});
+</script>
+{% endblock %}

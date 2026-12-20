@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+
+{% block title %}الزبائن — قهوة اليمن{% endblock %}
+{% block page_title %}الزبائن{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('customers.new_customer') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-user-add-line"></i> زبون جديد
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS STRIP ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الزبائن</span>
+        <div class="stat-icon-wrap"><i class="ri-group-line"></i></div>
+      </div>
+      <div class="stat-value">{{ customers | length }}</div>
+      <div class="stat-sub">زبون مسجل</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الديون</span>
+        <div class="stat-icon-wrap"><i class="ri-money-dollar-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(customers | sum(attribute='total_debt')) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-success">
+      <div class="stat-header">
+        <span class="stat-label">زبائن بدون دين</span>
+        <div class="stat-icon-wrap"><i class="ri-checkbox-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ customers | selectattr('total_debt', 'le', 0) | list | length }}</div>
+      <div class="stat-sub">مسددون بالكامل</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SEARCH + TABLE ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-group-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div class="card-title">قائمة الزبائن</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <!-- search -->
+      <div style="position:relative;">
+        <i class="ri-search-line" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--fg-muted);font-size:0.9rem;pointer-events:none;"></i>
+        <input
+          type="text"
+          id="customer-search"
+          placeholder="بحث بالاسم أو الهاتف..."
+          class="input-shad"
+          style="padding-right:34px;width:220px;font-size:0.8125rem;"
+        >
+      </div>
+      <a href="{{ url_for('customers.new_customer') }}" class="btn-shad btn-default btn-sm">
+        <i class="ri-add-line"></i> إضافة
+      </a>
+    </div>
+  </div>
+
+  {% if customers %}
+  <div style="overflow-x:auto;">
+    <table class="tbl tbl-clickable sortable" id="customers-table">
+      <thead>
+        <tr>
+          <th data-col="0">الزبون</th>
+          <th data-col="1">الهاتف</th>
+          <th data-col="2">العنوان</th>
+          <th data-col="3">إجمالي المشتريات</th>
+          <th data-col="4">الدين المتبقي</th>
+          <th data-col="5">الحالة</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="customers-tbody">
+        {% for c in customers %}
+        <tr class="customer-row"
+            data-name="{{ c.name }}"
+            data-phone="{{ c.phone or '' }}"
+            onclick="location.href='{{ url_for('customers.detail', customer_id=c.id) }}'">
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="
+                width:34px;height:34px;border-radius:50%;
+                background:var(--bg-muted);border:1px solid var(--border);
+                display:flex;align-items:center;justify-content:center;
+                font-size:0.875rem;font-weight:600;color:var(--fg-muted);
+                flex-shrink:0;">{{ c.name[0] }}</div>
+              <div>
+                <div style="font-weight:600;font-size:0.875rem;">{{ c.name }}</div>
+                <div style="font-size:0.75rem;color:var(--fg-muted);">
+                  {{ c.sale_orders | length }} فاتورة
+                </div>
+              </div>
+            </div>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.875rem;" data-label="الهاتف">
+            {{ c.phone or '—' }}
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;max-width:160px;" data-label="العنوان">
+            <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ c.address or '—' }}
+            </span>
+          </td>
+          <td class="money" data-label="المشتريات">
+            {{ "{:,.0f}".format(c.total_purchases) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;">LYD</span>
+          </td>
+          <td data-label="الدين">
+            {% if c.total_debt > 0 %}
+            <span class="money money-red">{{ "{:,.0f}".format(c.total_debt) }}</span>
+            <span style="font-size:0.7rem;color:var(--fg-muted);"> LYD</span>
+            {% else %}
+            <span style="color:var(--fg-subtle);">—</span>
+            {% endif %}
+          </td>
+          <td data-label="الحالة">
+            {% if c.total_debt <= 0 %}
+              <span class="badge badge-paid">مسدد</span>
+            {% elif c.total_debt > 0 %}
+              <span class="badge badge-debt">عليه دين</span>
+            {% endif %}
+          </td>
+          <td onclick="event.stopPropagation()">
+            <div style="display:flex;gap:4px;justify-content:flex-end;">
+              <a href="{{ url_for('customers.detail', customer_id=c.id) }}"
+                 class="btn-shad btn-ghost btn-xs" title="التفاصيل">
+                <i class="ri-eye-line"></i>
+              </a>
+              <a href="{{ url_for('customers.edit_customer', customer_id=c.id) }}"
+                 class="btn-shad btn-outline btn-xs" title="تعديل">
+                <i class="ri-edit-line"></i>
+              </a>
+              <form method="POST"
+                    action="{{ url_for('customers.delete_customer', customer_id=c.id) }}"
+                    style="display:inline;">
+                <button type="submit"
+                        class="btn-shad btn-ghost btn-xs"
+                        style="color:var(--destructive);"
+                        data-confirm="هل تريد حذف {{ c.name }}؟ سيتم حذف كل بياناته."
+                        title="حذف">
+                  <i class="ri-delete-bin-line"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- empty search state -->
+  <div id="no-results" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="ri-search-line"></i></div>
+    <h4>لا نتائج</h4>
+    <p>لم يتم العثور على زبون بهذا الاسم أو الرقم</p>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-group-line"></i></div>
+    <h4>لا يوجد زبائن</h4>
+    <p>لم يتم إضافة أي زبون بعد</p>
+    <a href="{{ url_for('customers.new_customer') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-user-add-line"></i> إضافة أول زبون
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ── CLIENT-SIDE SEARCH ── */
+const searchInp = document.getElementById('customer-search');
+if (searchInp) {
+  searchInp.addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    const rows = document.querySelectorAll('.customer-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const name  = row.dataset.name.toLowerCase();
+      const phone = row.dataset.phone.toLowerCase();
+      const match = !q || name.includes(q) || phone.includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    const noRes = document.getElementById('no-results');
+    if (noRes) noRes.style.display = visible === 0 && q ? 'block' : 'none';
+  });
+
+  /* clear on Escape */
+  searchInp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      searchInp.value = '';
+      searchInp.dispatchEvent(new Event('input'));
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block title %}سجل الدفعات — قهوة اليمن{% endblock %}
+{% block page_title %}سجل الدفعات{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">مدفوع للمصنع</span>
+        <div class="stat-icon-wrap"><i class="ri-building-2-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(total_to_factory) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-success">
+      <div class="stat-header">
+        <span class="stat-label">محصّل من الزبائن</span>
+        <div class="stat-icon-wrap"><i class="ri-group-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(total_from_customer) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    {% set net = total_from_customer - total_to_factory %}
+    <div class="stat-card {% if net >= 0 %}stat-gold{% else %}stat-danger{% endif %}">
+      <div class="stat-header">
+        <span class="stat-label">صافي التدفق</span>
+        <div class="stat-icon-wrap"><i class="ri-scales-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(net) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TABLE CARD ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-exchange-dollar-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">سجل الدفعات</div>
+        <div class="card-desc">جميع المدفوعات الصادرة والواردة</div>
+      </div>
+    </div>
+
+    <!-- Filter tabs -->
+    <div style="display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+      <a href="{{ url_for('payments.index') }}"
+         class="tab-btn {% if not ptype %}tab-active{% endif %}"
+         style="padding:6px 14px;font-size:0.8rem;font-weight:500;text-decoration:none;
+                background:{% if not ptype %}var(--fg){% else %}transparent{% endif %};
+                color:{% if not ptype %}var(--bg){% else %}var(--fg-muted){% endif %};
+                transition:all .15s;border:none;">
+        الكل
+      </a>
+      <a href="{{ url_for('payments.index', type='to_factory') }}"
+         class="tab-btn {% if ptype=='to_factory' %}tab-active{% endif %}"
+         style="padding:6px 14px;font-size:0.8rem;font-weight:500;text-decoration:none;
+                background:{% if ptype=='to_factory' %}var(--fg){% else %}transparent{% endif %};
+                color:{% if ptype=='to_factory' %}var(--bg){% else %}var(--fg-muted){% endif %};
+                transition:all .15s;border:none;">
+        للمصنع
+      </a>
+      <a href="{{ url_for('payments.index', type='from_customer') }}"
+         class="tab-btn {% if ptype=='from_customer' %}tab-active{% endif %}"
+         style="padding:6px 14px;font-size:0.8rem;font-weight:500;text-decoration:none;
+                background:{% if ptype=='from_customer' %}var(--fg){% else %}transparent{% endif %};
+                color:{% if ptype=='from_customer' %}var(--bg){% else %}var(--fg-muted){% endif %};
+                transition:all .15s;border:none;">
+        من الزبائن
+      </a>
+    </div>
+  </div>
+
+  {% if payments.items %}
+  <div style="overflow-x:auto;">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>النوع</th>
+          <th>المرجع</th>
+          <th>المبلغ</th>
+          <th>التاريخ</th>
+          <th>ملاحظات</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments.items %}
+        <tr>
+          <td style="color:var(--fg-muted);font-size:0.8rem;">#{{ p.id }}</td>
+          <td>
+            {% if p.payment_type == 'to_factory' %}
+            <div style="display:flex;align-items:center;gap:7px;">
+              <div style="
+                width:28px;height:28px;border-radius:50%;
+                background:var(--destructive-muted);
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;">
+                <i class="ri-arrow-up-line" style="font-size:0.8rem;color:var(--destructive);"></i>
+              </div>
+              <div>
+                <div style="font-size:0.8125rem;font-weight:600;color:var(--destructive);">للمصنع</div>
+              </div>
+            </div>
+            {% else %}
+            <div style="display:flex;align-items:center;gap:7px;">
+              <div style="
+                width:28px;height:28px;border-radius:50%;
+                background:var(--success-muted);
+                display:flex;align-items:center;justify-content:center;
+                flex-shrink:0;">
+                <i class="ri-arrow-down-line" style="font-size:0.8rem;color:var(--success);"></i>
+              </div>
+              <div>
+                <div style="font-size:0.8125rem;font-weight:600;color:var(--success);">من زبون</div>
+              </div>
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.payment_type == 'to_factory' and p.factory_order %}
+              <a href="{{ url_for('factory.order_detail', order_id=p.factory_order.id) }}"
+                 style="color:var(--gold);text-decoration:none;font-size:0.875rem;font-weight:500;">
+                فاتورة مصنع #{{ p.factory_order.id }}
+              </a>
+              <div style="font-size:0.75rem;color:var(--fg-muted);">
+                {{ p.factory_order.product.name }}
+              </div>
+            {% elif p.payment_type == 'from_customer' and p.sale_order %}
+              <a href="{{ url_for('customers.detail', customer_id=p.sale_order.customer_id) }}"
+                 style="color:var(--gold);text-decoration:none;font-size:0.875rem;font-weight:500;">
+                {{ p.sale_order.customer.name }}
+              </a>
+              <div style="font-size:0.75rem;color:var(--fg-muted);">
+                فاتورة بيع #{{ p.sale_order.id }}
+              </div>
+            {% else %}
+              <span style="color:var(--fg-muted);font-size:0.875rem;">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.payment_type == 'to_factory' %}
+              <span class="money money-red">{{ "{:,.3f}".format(p.amount) }}</span>
+            {% else %}
+              <span class="money money-green">{{ "{:,.3f}".format(p.amount) }}</span>
+            {% endif %}
+            <span style="font-size:0.72rem;color:var(--fg-muted);"> LYD</span>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;white-space:nowrap;">
+            {{ p.date.strftime('%d/%m/%Y') }}
+            <div style="font-size:0.72rem;">{{ p.date.strftime('%H:%M') }}</div>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.875rem;max-width:160px;">
+            <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ p.notes or '—' }}
+            </span>
+          </td>
+          <td>
+            <form method="POST"
+                  action="{{ url_for('payments.delete_payment', payment_id=p.id) }}"
+                  style="display:inline;">
+              <button type="submit"
+                      class="btn-shad btn-ghost btn-xs"
+                      style="color:var(--destructive);"
+                      data-confirm="حذف هذه الدفعة ({{ '{:,.0f}'.format(p.amount) }} LYD)؟ سيتم استرجاع المبلغ من الفاتورة.">
+                <i class="ri-delete-bin-line"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── PAGINATION ── -->
+  {% if payments.pages > 1 %}
+  <div class="card-footer" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      عرض {{ payments.per_page * (payments.page - 1) + 1 }}
+      –
+      {{ [payments.per_page * payments.page, payments.total] | min }}
+      من {{ payments.total }} دفعة
+    </div>
+    <div style="display:flex;gap:4px;align-items:center;">
+      {% if payments.has_prev %}
+      <a href="{{ url_for('payments.index', page=payments.prev_num, type=ptype) }}"
+         class="btn-shad btn-outline btn-sm">
+        <i class="ri-arrow-right-s-line"></i> السابق
+      </a>
+      {% endif %}
+
+      {% for page_num in payments.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if page_num %}
+          <a href="{{ url_for('payments.index', page=page_num, type=ptype) }}"
+             class="btn-shad btn-sm {% if page_num == payments.page %}btn-default{% else %}btn-ghost{% endif %}"
+             style="min-width:34px;justify-content:center;">
+            {{ page_num }}
+          </a>
+        {% else %}
+          <span style="padding:0 4px;color:var(--fg-muted);">…</span>
+        {% endif %}
+      {% endfor %}
+
+      {% if payments.has_next %}
+      <a href="{{ url_for('payments.index', page=payments.next_num, type=ptype) }}"
+         class="btn-shad btn-outline btn-sm">
+        التالي <i class="ri-arrow-left-s-line"></i>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card-footer">
+    <span style="font-size:0.8125rem;color:var(--fg-muted);">
+      إجمالي الدفعات: <strong style="color:var(--fg);">{{ payments.total }}</strong>
+    </span>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-exchange-dollar-line"></i></div>
+    <h4>لا توجد دفعات</h4>
+    <p>
+      {% if ptype == 'to_factory' %}
+        لم يتم تسجيل أي دفعات للمصنع بعد
+      {% elif ptype == 'from_customer' %}
+        لم يتم استلام أي دفعات من الزبائن بعد
+      {% else %}
+        لم يتم تسجيل أي دفعات بعد
+      {% endif %}
+    </p>
+    {% if ptype %}
+    <a href="{{ url_for('payments.index') }}" class="btn-shad btn-outline btn-sm">
+      عرض كل الدفعات
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

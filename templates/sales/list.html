@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+
+{% block title %}المبيعات — قهوة اليمن{% endblock %}
+{% block page_title %}المبيعات{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('sales.new_sale') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-add-line"></i> فاتورة بيع جديدة
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الفواتير</span>
+        <div class="stat-icon-wrap"><i class="ri-receipt-line"></i></div>
+      </div>
+      <div class="stat-value">{{ orders | length }}</div>
+      <div class="stat-sub">فاتورة مسجلة</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-gold">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي المبيعات</span>
+        <div class="stat-icon-wrap"><i class="ri-money-dollar-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(orders | sum(attribute='total_amount')) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-success">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي المحصّل</span>
+        <div class="stat-icon-wrap"><i class="ri-checkbox-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(orders | sum(attribute='amount_paid')) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الديون</span>
+        <div class="stat-icon-wrap"><i class="ri-alarm-warning-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(total_debt) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TABLE CARD ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-receipt-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">سجل المبيعات</div>
+        <div class="card-desc">جميع فواتير البيع للزبائن</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <!-- Search -->
+      <div style="position:relative;">
+        <i class="ri-search-line" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--fg-muted);font-size:0.9rem;pointer-events:none;"></i>
+        <input type="text" id="sale-search" placeholder="بحث بالزبون أو المنتج..."
+               class="input-shad" style="padding-right:34px;width:200px;font-size:0.8125rem;">
+      </div>
+      <!-- Filter tabs -->
+      <div style="display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+        <button class="filter-btn active" data-filter="all"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:var(--fg);color:var(--bg);transition:all .15s;">
+          الكل
+        </button>
+        <button class="filter-btn" data-filter="debt"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:transparent;color:var(--fg-muted);transition:all .15s;">
+          دين
+        </button>
+        <button class="filter-btn" data-filter="partial"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:transparent;color:var(--fg-muted);transition:all .15s;">
+          جزئي
+        </button>
+        <button class="filter-btn" data-filter="paid"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:transparent;color:var(--fg-muted);transition:all .15s;">
+          مسدد
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% if orders %}
+  <div style="overflow-x:auto;">
+    <table class="tbl tbl-clickable sortable" id="sales-table">
+      <thead>
+        <tr>
+          <th data-col="0">#</th>
+          <th data-col="1">الزبون</th>
+          <th data-col="2">المنتج</th>
+          <th data-col="3">الكمية</th>
+          <th data-col="4">الإجمالي</th>
+          <th data-col="5">المدفوع</th>
+          <th data-col="6">المتبقي</th>
+          <th>الحالة</th>
+          <th data-col="7">التاريخ</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="sales-tbody">
+        {% for o in orders %}
+        <tr class="sale-row"
+            data-status="{% if o.is_paid %}paid{% elif o.amount_paid > 0 %}partial{% else %}debt{% endif %}"
+            data-customer="{{ o.customer.name }}"
+            data-product="{{ o.product.name }}"
+            onclick="location.href='{{ url_for('sales.detail', order_id=o.id) }}'">
+          <td style="color:var(--fg-muted);font-size:0.8rem;" data-label="#">#{{ o.id }}</td>
+          <td data-label="الزبون">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="
+                width:28px;height:28px;border-radius:50%;
+                background:var(--bg-muted);border:1px solid var(--border);
+                display:flex;align-items:center;justify-content:center;
+                font-size:0.75rem;font-weight:600;color:var(--fg-muted);
+                flex-shrink:0;">{{ o.customer.name[0] }}</div>
+              <span style="font-weight:500;font-size:0.875rem;">{{ o.customer.name }}</span>
+            </div>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.875rem;" data-label="المنتج">
+            {{ o.product.name }}
+          </td>
+          <td data-label="الكمية">
+            {{ "{:,.1f}".format(o.quantity) }}
+            <span class="badge badge-{% if o.unit_type=='kg' %}kg{% else %}pack{% endif %}">
+              {{ 'كيلو' if o.unit_type=='kg' else 'عبوة' }}
+            </span>
+          </td>
+          <td class="money" data-label="الإجمالي">
+            {{ "{:,.0f}".format(o.total_amount) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td class="money money-green" data-label="المدفوع">
+            {{ "{:,.0f}".format(o.amount_paid) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td data-label="المتبقي">
+            {% if o.debt > 0 %}
+              <span class="money money-red">{{ "{:,.0f}".format(o.debt) }}</span>
+              <span style="font-size:0.7rem;color:var(--fg-muted);"> LYD</span>
+            {% else %}
+              <span style="color:var(--fg-subtle);">—</span>
+            {% endif %}
+          </td>
+          <td data-label="الحالة">
+            {% if o.is_paid %}
+              <span class="badge badge-paid">مسدد</span>
+            {% elif o.amount_paid > 0 %}
+              <span class="badge badge-partial">جزئي</span>
+            {% else %}
+              <span class="badge badge-debt">دين</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;" data-label="التاريخ">
+            {{ o.date.strftime('%d/%m/%Y') }}
+          </td>
+          <td onclick="event.stopPropagation()">
+            <a href="{{ url_for('sales.detail', order_id=o.id) }}"
+               class="btn-shad btn-ghost btn-xs">
+              <i class="ri-eye-line"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- no results -->
+  <div id="no-results" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="ri-search-line"></i></div>
+    <h4>لا نتائج</h4>
+    <p>لا توجد فواتير تطابق معايير البحث</p>
+  </div>
+
+  <!-- Footer -->
+  <div class="card-footer" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      إجمالي الفواتير: <strong style="color:var(--fg);">{{ orders | length }}</strong>
+    </div>
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      المبيعات: <strong class="money-gold">{{ "{:,.0f}".format(orders | sum(attribute='total_amount')) }} LYD</strong>
+    </div>
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      الديون: <strong class="money-red">{{ "{:,.0f}".format(total_debt) }} LYD</strong>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-receipt-line"></i></div>
+    <h4>لا توجد مبيعات</h4>
+    <p>لم يتم تسجيل أي فواتير بيع بعد</p>
+    <a href="{{ url_for('sales.new_sale') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-add-line"></i> فاتورة بيع جديدة
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ── FILTER TABS ── */
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      b.style.background = 'transparent';
+      b.style.color      = 'var(--fg-muted)';
+    });
+    this.style.background = 'var(--fg)';
+    this.style.color      = 'var(--bg)';
+
+    const f    = this.dataset.filter;
+    const rows = document.querySelectorAll('.sale-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = f === 'all' || row.dataset.status === f;
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-results').style.display =
+      visible === 0 ? 'block' : 'none';
+  });
+});
+
+/* ── SEARCH ── */
+const searchInp = document.getElementById('sale-search');
+if (searchInp) {
+  searchInp.addEventListener('input', function () {
+    const q    = this.value.trim().toLowerCase();
+    const rows = document.querySelectorAll('.sale-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = !q ||
+        row.dataset.customer.toLowerCase().includes(q) ||
+        row.dataset.product.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-results').style.display =
+      visible === 0 && q ? 'block' : 'none';
+  });
+
+  searchInp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      searchInp.value = '';
+      searchInp.dispatchEvent(new Event('input'));
+    }
+  });
+}
+</script>
+{% endblock %}

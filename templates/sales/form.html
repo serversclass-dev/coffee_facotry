@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+
+{% block title %}فاتورة بيع جديدة — قهوة اليمن{% endblock %}
+{% block page_title %}فاتورة بيع جديدة{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('sales.index') }}" class="btn-shad btn-ghost btn-sm">
+  <i class="ri-arrow-right-s-line"></i> المبيعات
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7 col-md-10">
+
+    <!-- HEADER -->
+    <div style="
+      display:flex;align-items:center;gap:14px;
+      padding:20px 24px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+      border-bottom:none;">
+      <div style="
+        width:44px;height:44px;border-radius:var(--radius-sm);
+        background:var(--bg-muted);border:1px solid var(--border);
+        display:flex;align-items:center;justify-content:center;
+        font-size:1.2rem;color:var(--fg-muted);">
+        <i class="ri-receipt-line"></i>
+      </div>
+      <div>
+        <div style="font-size:1rem;font-weight:600;color:var(--fg);">تسجيل فاتورة بيع جديدة</div>
+        <div style="font-size:0.8125rem;color:var(--fg-muted);">
+          سيتم خصم الكمية من المخزون تلقائياً عند الحفظ
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM -->
+    <div class="form-box" style="border-radius:0 0 var(--radius-lg) var(--radius-lg);">
+      <form method="POST" action="{{ url_for('sales.new_sale') }}">
+
+        <!-- SECTION: Customer & Product -->
+        <div class="form-section">الزبون والمنتج</div>
+
+        <div class="row g-3">
+          <!-- Customer -->
+          <div class="col-sm-6 form-row">
+            <label class="form-label" for="sel-customer">
+              الزبون <span style="color:var(--destructive)">*</span>
+            </label>
+            <select name="customer_id" id="sel-customer" class="select-shad" required>
+              <option value="" disabled selected>— اختر الزبون —</option>
+              {% for c in customers %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+            {% if not customers %}
+            <div class="form-hint" style="color:var(--destructive);">
+              <i class="ri-error-warning-line"></i>
+              لا يوجد زبائن —
+              <a href="{{ url_for('customers.new_customer') }}" style="color:var(--gold);">أضف زبوناً أولاً</a>
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- Product -->
+          <div class="col-sm-6 form-row">
+            <label class="form-label" for="sel-product">
+              المنتج <span style="color:var(--destructive)">*</span>
+            </label>
+            <select name="product_id" id="sel-product" class="select-shad" required>
+              <option value="" disabled selected>— اختر المنتج —</option>
+              {% for p in products %}
+              <option value="{{ p.id }}"
+                      data-price="{{ p.unit_price }}"
+                      data-unit="{{ p.unit_type }}">
+                {{ p.name }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <hr class="separator">
+
+        <!-- SECTION: Quantity & Price -->
+        <div class="form-section">الكمية والسعر</div>
+
+        <div class="row g-3">
+          <!-- Unit type -->
+          <div class="col-sm-4 form-row">
+            <label class="form-label" for="sel-unit">نوع الوحدة</label>
+            <select name="unit_type" id="sel-unit" class="select-shad">
+              <option value="kg">كيلو</option>
+              <option value="pack">عبوة</option>
+            </select>
+          </div>
+
+          <!-- Quantity -->
+          <div class="col-sm-4 form-row">
+            <label class="form-label" for="inp-qty">
+              الكمية <span style="color:var(--destructive)">*</span>
+            </label>
+            <input type="number" id="inp-qty" name="quantity"
+                   step="0.01" min="0.01"
+                   placeholder="0.00"
+                   class="input-shad" required
+                   data-qty>
+          </div>
+
+          <!-- Unit price -->
+          <div class="col-sm-4 form-row">
+            <label class="form-label" for="inp-price">
+              سعر الوحدة <span style="color:var(--destructive)">*</span>
+            </label>
+            <input type="number" id="inp-price" name="unit_price"
+                   step="0.001" min="0"
+                   placeholder="0.000"
+                   class="input-shad" required
+                   data-price>
+          </div>
+        </div>
+
+        <!-- TOTAL PREVIEW -->
+        <div style="
+          display:flex;align-items:center;justify-content:space-between;
+          padding:14px 16px;
+          background:var(--bg-subtle);
+          border:1px solid var(--border);
+          border-radius:var(--radius);
+          margin-bottom:20px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <i class="ri-calculator-line" style="color:var(--gold);font-size:1rem;"></i>
+            <span style="font-size:0.875rem;color:var(--fg-muted);">الإجمالي المحسوب</span>
+          </div>
+          <div>
+            <span id="total-preview" data-total
+                  style="font-size:1.25rem;font-weight:700;color:var(--fg);">0</span>
+            <span style="font-size:0.8rem;color:var(--fg-muted);margin-right:4px;">LYD</span>
+          </div>
+        </div>
+
+        <hr class="separator">
+
+        <!-- SECTION: Payment & Date -->
+        <div class="form-section">الدفع والتاريخ</div>
+
+        <div class="row g-3">
+          <!-- Amount paid -->
+          <div class="col-sm-6 form-row">
+            <label class="form-label" for="inp-paid">الدفعة الفورية</label>
+            <input type="number" id="inp-paid" name="amount_paid"
+                   step="0.001" min="0"
+                   placeholder="0 — اتركه فارغاً للدين الكامل"
+                   class="input-shad">
+            <div class="form-hint">المبلغ المدفوع عند التسليم (اختياري)</div>
+          </div>
+
+          <!-- Date -->
+          <div class="col-sm-6 form-row">
+            <label class="form-label" for="inp-date">تاريخ الفاتورة</label>
+            <input type="datetime-local" id="inp-date" name="date"
+                   value="{{ now }}"
+                   class="input-shad">
+          </div>
+        </div>
+
+        <hr class="separator">
+
+        <!-- SECTION: Notes -->
+        <div class="form-section">ملاحظات</div>
+
+        <div class="form-row">
+          <label class="form-label" for="inp-notes">ملاحظات إضافية</label>
+          <textarea id="inp-notes" name="notes"
+                    class="textarea-shad"
+                    placeholder="أي تفاصيل إضافية عن هذه الفاتورة..."></textarea>
+        </div>
+
+        <hr class="separator">
+
+        <!-- ACTIONS -->
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="btn-shad btn-default" style="flex:1;"
+                  {% if not customers or not products %}disabled{% endif %}>
+            <i class="ri-save-line"></i> حفظ الفاتورة
+          </button>
+          <a href="{{ url_for('sales.index') }}" class="btn-shad btn-outline">
+            إلغاء
+          </a>
+        </div>
+
+      </form>
+    </div>
+
+    {% if not customers %}
+    <!-- NOTICE: no customers -->
+    <div class="card-shad" style="margin-top:16px;border-color:hsl(38 65% 80%);background:var(--gold-muted);">
+      <div class="card-content" style="display:flex;align-items:center;gap:12px;">
+        <i class="ri-information-line" style="color:var(--gold);font-size:1.3rem;flex-shrink:0;"></i>
+        <div>
+          <div style="font-size:0.875rem;font-weight:600;color:var(--fg);">لا يوجد زبائن مسجلون</div>
+          <div style="font-size:0.8125rem;color:var(--fg-muted);">
+            يجب إضافة زبون واحد على الأقل قبل تسجيل فاتورة بيع.
+            <a href="{{ url_for('customers.new_customer') }}" style="color:var(--gold);font-weight:600;">
+              إضافة زبون الآن
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if not products %}
+    <!-- NOTICE: no products -->
+    <div class="card-shad" style="margin-top:12px;border-color:hsl(38 65% 80%);background:var(--gold-muted);">
+      <div class="card-content" style="display:flex;align-items:center;gap:12px;">
+        <i class="ri-information-line" style="color:var(--gold);font-size:1.3rem;flex-shrink:0;"></i>
+        <div>
+          <div style="font-size:0.875rem;font-weight:600;color:var(--fg);">لا توجد منتجات مسجلة</div>
+          <div style="font-size:0.8125rem;color:var(--fg-muted);">
+            يجب إضافة منتج واحد على الأقل قبل تسجيل فاتورة بيع.
+            <a href="{{ url_for('factory.new_product') }}" style="color:var(--gold);font-weight:600;">
+              إضافة منتج الآن
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const selProduct = document.getElementById('sel-product');
+  const selUnit    = document.getElementById('sel-unit');
+  const inpPrice   = document.getElementById('inp-price');
+  const inpQty     = document.getElementById('inp-qty');
+  const inpPaid    = document.getElementById('inp-paid');
+  const totalEl    = document.getElementById('total-preview');
+
+  /* ── Auto-fill price & unit on product change ── */
+  selProduct.addEventListener('change', function () {
+    const opt   = this.options[this.selectedIndex];
+    const price = opt.dataset.price;
+    const unit  = opt.dataset.unit;
+    if (price) inpPrice.value = parseFloat(price).toFixed(3);
+    if (unit)  selUnit.value  = unit;
+    recalc();
+  });
+
+  /* ── Recalc total ── */
+  function recalc() {
+    const q = parseFloat(inpQty.value)   || 0;
+    const p = parseFloat(inpPrice.value) || 0;
+    const t = q * p;
+    totalEl.textContent = t.toLocaleString('ar', { maximumFractionDigits: 3 });
+
+    if (inpPaid.value && parseFloat(inpPaid.value) > t) {
+      inpPaid.value = t.toFixed(3);
+    }
+
+    gsap.fromTo(totalEl,
+      { color: 'var(--gold)' },
+      { color: 'var(--fg)', duration: 0.5, ease: 'power1.out' }
+    );
+  }
+
+  inpQty.addEventListener('input',   recalc);
+  inpPrice.addEventListener('input', recalc);
+
+  /* ── Clamp paid ≤ total ── */
+  inpPaid.addEventListener('blur', function () {
+    const q    = parseFloat(inpQty.value)   || 0;
+    const p    = parseFloat(inpPrice.value) || 0;
+    const t    = q * p;
+    const paid = parseFloat(this.value) || 0;
+    if (paid > t && t > 0) {
+      this.value = t.toFixed(3);
+      showToast('تم تعديل الدفعة لتساوي الإجمالي', 'success');
+    }
+  });
+});
+</script>
+{% endblock %}

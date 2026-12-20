@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}ديون المصنع — قهوة اليمن{% endblock %}
+{% block page_title %}ديون المصنع{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('factory.orders') }}" class="btn-shad btn-ghost btn-sm">
+  <i class="ri-arrow-right-s-line"></i> كل الفواتير
+</a>
+<a href="{{ url_for('factory.new_order') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-add-line"></i> فاتورة شراء جديدة
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الديون</span>
+        <div class="stat-icon-wrap"><i class="ri-money-dollar-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(total_debt) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">فواتير غير مسددة</span>
+        <div class="stat-icon-wrap"><i class="ri-file-list-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ orders | length }}</div>
+      <div class="stat-sub">فاتورة معلقة</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-warning">
+      <div class="stat-header">
+        <span class="stat-label">متوسط الدين للفاتورة</span>
+        <div class="stat-icon-wrap"><i class="ri-scales-line"></i></div>
+      </div>
+      {% if orders | length > 0 %}
+        <div class="stat-value">{{ "{:,.0f}".format(total_debt / (orders | length)) }}</div>
+      {% else %}
+        <div class="stat-value">0</div>
+      {% endif %}
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DEBT TABLE ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-coins-line" style="color:var(--destructive);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">الفواتير غير المسددة</div>
+        <div class="card-desc">فواتير الشراء التي لا تزال تحمل ديوناً مستحقة</div>
+      </div>
+    </div>
+  </div>
+
+  {% if orders %}
+  <div style="overflow-x:auto;">
+    <table class="tbl tbl-clickable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>المنتج</th>
+          <th>الكمية</th>
+          <th>الإجمالي</th>
+          <th>المدفوع</th>
+          <th>المتبقي</th>
+          <th>نسبة السداد</th>
+          <th>التاريخ</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        {% if o.total_amount > 0 %}
+          {% set pct = (o.amount_paid / o.total_amount * 100) | round(1) %}
+        {% else %}
+          {% set pct = 0 %}
+        {% endif %}
+        <tr onclick="location.href='{{ url_for('factory.order_detail', order_id=o.id) }}'">
+          <td style="color:var(--fg-muted);font-size:0.8rem;" data-label="#">#{{ o.id }}</td>
+          <td data-label="المنتج">
+            <div style="font-weight:500;">{{ o.product.name }}</div>
+          </td>
+          <td data-label="الكمية">
+            {{ "{:,.1f}".format(o.quantity) }}
+            <span class="badge badge-{% if o.unit_type=='kg' %}kg{% else %}pack{% endif %}">
+              {{ 'كيلو' if o.unit_type=='kg' else 'عبوة' }}
+            </span>
+          </td>
+          <td class="money" data-label="الإجمالي">
+            {{ "{:,.0f}".format(o.total_amount) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td class="money money-green" data-label="المدفوع">
+            {{ "{:,.0f}".format(o.amount_paid) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td data-label="المتبقي">
+            <span class="money money-red">{{ "{:,.0f}".format(o.debt) }}</span>
+            <span style="font-size:0.7rem;color:var(--fg-muted);"> LYD</span>
+          </td>
+          <td data-label="نسبة السداد" style="min-width:120px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="progress-bar-wrap" style="flex:1;">
+                <div class="progress-bar-fill {% if pct < 50 %}danger{% elif pct < 100 %}warning{% endif %}"
+                     data-pct="{{ pct }}" style="width:0%;"></div>
+              </div>
+              <span style="font-size:0.75rem;color:var(--fg-muted);min-width:34px;text-align:left;">
+                {{ pct }}%
+              </span>
+            </div>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;" data-label="التاريخ">
+            {{ o.date.strftime('%d/%m/%Y') }}
+          </td>
+          <td onclick="event.stopPropagation()">
+            <a href="{{ url_for('factory.order_detail', order_id=o.id) }}"
+               class="btn-shad btn-outline btn-xs">
+              <i class="ri-hand-coin-line"></i> دفع
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Footer -->
+  <div class="card-footer" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <div style="display:flex;gap:24px;flex-wrap:wrap;">
+      <div style="font-size:0.8125rem;color:var(--fg-muted);">
+        عدد الفواتير: <strong style="color:var(--fg);">{{ orders | length }}</strong>
+      </div>
+      <div style="font-size:0.8125rem;color:var(--fg-muted);">
+        إجمالي الديون:
+        <strong class="money-red">{{ "{:,.0f}".format(total_debt) }} LYD</strong>
+      </div>
+    </div>
+    <a href="{{ url_for('factory.orders') }}" class="btn-shad btn-ghost btn-sm">
+      عرض كل الفواتير <i class="ri-arrow-left-s-line"></i>
+    </a>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"
+         style="background:var(--success-muted);border-color:hsl(142 76% 80%);">
+      <i class="ri-checkbox-circle-line" style="color:var(--success);"></i>
+    </div>
+    <h4>لا توجد ديون مستحقة</h4>
+    <p>جميع فواتير الشراء مسددة بالكامل 🎉</p>
+    <a href="{{ url_for('factory.orders') }}" class="btn-shad btn-outline btn-sm">
+      <i class="ri-file-list-3-line"></i> عرض كل الفواتير
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

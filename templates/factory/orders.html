@@ -1,0 +1,241 @@
+{% extends 'base.html' %}
+
+{% block title %}فواتير الشراء — قهوة اليمن{% endblock %}
+{% block page_title %}فواتير الشراء من المصنع{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('factory.debt') }}" class="btn-shad btn-outline btn-sm">
+  <i class="ri-coins-line"></i> ديون المصنع
+</a>
+<a href="{{ url_for('factory.new_order') }}" class="btn-shad btn-default btn-sm">
+  <i class="ri-add-line"></i> فاتورة شراء جديدة
+</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الفواتير</span>
+        <div class="stat-icon-wrap"><i class="ri-file-list-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ orders | length }}</div>
+      <div class="stat-sub">فاتورة مسجلة</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-gold">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي المشتريات</span>
+        <div class="stat-icon-wrap"><i class="ri-store-2-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(orders | sum(attribute='total_amount')) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card stat-danger">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الديون</span>
+        <div class="stat-icon-wrap"><i class="ri-money-dollar-circle-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(total_debt) }}</div>
+      <div class="stat-sub">د.ل — LYD</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TABLE CARD ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-store-2-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">سجل الفواتير</div>
+        <div class="card-desc">جميع مشتريات الموزع من المصنع</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="position:relative;">
+        <i class="ri-search-line" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--fg-muted);font-size:0.9rem;pointer-events:none;"></i>
+        <input type="text" id="order-search" placeholder="بحث..."
+               class="input-shad" style="padding-right:34px;width:180px;font-size:0.8125rem;">
+      </div>
+      <!-- Filter tabs -->
+      <div style="display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+        <button class="filter-btn active" data-filter="all"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:var(--fg);color:var(--bg);transition:all .15s;">
+          الكل
+        </button>
+        <button class="filter-btn" data-filter="debt"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:transparent;color:var(--fg-muted);transition:all .15s;">
+          دين
+        </button>
+        <button class="filter-btn" data-filter="paid"
+                style="padding:6px 12px;font-size:0.8rem;font-weight:500;border:none;cursor:pointer;background:transparent;color:var(--fg-muted);transition:all .15s;">
+          مسدد
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% if orders %}
+  <div style="overflow-x:auto;">
+    <table class="tbl tbl-clickable sortable" id="orders-table">
+      <thead>
+        <tr>
+          <th data-col="0">#</th>
+          <th data-col="1">المنتج</th>
+          <th data-col="2">الكمية</th>
+          <th data-col="3">سعر الوحدة</th>
+          <th data-col="4">الإجمالي</th>
+          <th data-col="5">المدفوع</th>
+          <th data-col="6">المتبقي</th>
+          <th>الحالة</th>
+          <th data-col="7">التاريخ</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="orders-tbody">
+        {% for o in orders %}
+        <tr class="order-row"
+            data-status="{% if o.is_paid %}paid{% elif o.debt > 0 %}debt{% endif %}"
+            data-product="{{ o.product.name }}"
+            onclick="location.href='{{ url_for('factory.order_detail', order_id=o.id) }}'">
+          <td style="color:var(--fg-muted);font-size:0.8rem;" data-label="#">#{{ o.id }}</td>
+          <td data-label="المنتج">
+            <div style="font-weight:500;">{{ o.product.name }}</div>
+          </td>
+          <td data-label="الكمية">
+            {{ "{:,.1f}".format(o.quantity) }}
+            <span class="badge badge-{% if o.unit_type=='kg' %}kg{% else %}pack{% endif %}">
+              {{ 'كيلو' if o.unit_type=='kg' else 'عبوة' }}
+            </span>
+          </td>
+          <td data-label="السعر" style="color:var(--fg-muted);font-size:0.875rem;">
+            {{ "{:,.0f}".format(o.unit_price) }}
+            <span style="font-size:0.7rem;"> LYD</span>
+          </td>
+          <td class="money" data-label="الإجمالي">
+            {{ "{:,.0f}".format(o.total_amount) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td class="money money-green" data-label="المدفوع">
+            {{ "{:,.0f}".format(o.amount_paid) }}
+            <span style="font-size:0.7rem;color:var(--fg-muted);font-weight:400;"> LYD</span>
+          </td>
+          <td data-label="المتبقي">
+            {% if o.debt > 0 %}
+            <span class="money money-red">{{ "{:,.0f}".format(o.debt) }}</span>
+            <span style="font-size:0.7rem;color:var(--fg-muted);"> LYD</span>
+            {% else %}
+            <span style="color:var(--fg-subtle);">—</span>
+            {% endif %}
+          </td>
+          <td data-label="الحالة">
+            {% if o.is_paid %}
+              <span class="badge badge-paid">مسدد</span>
+            {% elif o.amount_paid > 0 %}
+              <span class="badge badge-partial">جزئي</span>
+            {% else %}
+              <span class="badge badge-debt">دين</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;" data-label="التاريخ">
+            {{ o.date.strftime('%d/%m/%Y') }}
+          </td>
+          <td onclick="event.stopPropagation()">
+            <a href="{{ url_for('factory.order_detail', order_id=o.id) }}"
+               class="btn-shad btn-ghost btn-xs">
+              <i class="ri-eye-line"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="no-results" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="ri-search-line"></i></div>
+    <h4>لا نتائج</h4>
+    <p>لا توجد فواتير تطابق معايير البحث</p>
+  </div>
+
+  <!-- Footer summary -->
+  <div class="card-footer" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      إجمالي الفواتير:
+      <strong style="color:var(--fg);">{{ orders | length }}</strong>
+    </div>
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      إجمالي المشتريات:
+      <strong class="money-gold">{{ "{:,.0f}".format(orders | sum(attribute='total_amount')) }} LYD</strong>
+    </div>
+    <div style="font-size:0.8125rem;color:var(--fg-muted);">
+      إجمالي الديون:
+      <strong class="money-red">{{ "{:,.0f}".format(total_debt) }} LYD</strong>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-store-2-line"></i></div>
+    <h4>لا توجد فواتير شراء</h4>
+    <p>لم يتم تسجيل أي مشتريات من المصنع بعد</p>
+    <a href="{{ url_for('factory.new_order') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-add-line"></i> إضافة فاتورة شراء
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ── FILTER TABS ── */
+const filterBtns = document.querySelectorAll('.filter-btn');
+filterBtns.forEach(btn => {
+  btn.addEventListener('click', function () {
+    filterBtns.forEach(b => {
+      b.style.background = 'transparent';
+      b.style.color      = 'var(--fg-muted)';
+    });
+    this.style.background = 'var(--fg)';
+    this.style.color      = 'var(--bg)';
+
+    const f    = this.dataset.filter;
+    const rows = document.querySelectorAll('.order-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = f === 'all' || row.dataset.status === f;
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-results').style.display =
+      visible === 0 ? 'block' : 'none';
+  });
+});
+
+/* ── SEARCH ── */
+const searchInp = document.getElementById('order-search');
+if (searchInp) {
+  searchInp.addEventListener('input', function () {
+    const q    = this.value.trim().toLowerCase();
+    const rows = document.querySelectorAll('.order-row');
+    let visible = 0;
+    rows.forEach(row => {
+      const match = !q || row.dataset.product.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('no-results').style.display =
+      visible === 0 && q ? 'block' : 'none';
+  });
+}
+</script>
+{% endblock %}

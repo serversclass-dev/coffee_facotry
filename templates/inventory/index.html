@@ -1,0 +1,436 @@
+{% extends 'base.html' %}
+
+{% block title %}المخزون — قهوة اليمن{% endblock %}
+{% block page_title %}المخزون{% endblock %}
+
+{% block topbar_actions %}
+<button onclick="openAdjust()" class="btn-shad btn-default btn-sm">
+  <i class="ri-equalizer-line"></i> تعديل يدوي
+</button>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── STATS ── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">عدد المنتجات</span>
+        <div class="stat-icon-wrap"><i class="ri-price-tag-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ items | length }}</div>
+      <div class="stat-sub">منتج في المخزون</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-gold">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي الكيلو</span>
+        <div class="stat-icon-wrap"><i class="ri-scales-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.1f}".format(items | sum(attribute='0.quantity_kg')) }}</div>
+      <div class="stat-sub">كيلوغرام</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-gold">
+      <div class="stat-header">
+        <span class="stat-label">إجمالي العبوات</span>
+        <div class="stat-icon-wrap"><i class="ri-box-3-line"></i></div>
+      </div>
+      <div class="stat-value">{{ "{:,.0f}".format(items | sum(attribute='0.quantity_pack')) }}</div>
+      <div class="stat-sub">عبوة</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card stat-neutral">
+      <div class="stat-header">
+        <span class="stat-label">آخر تحديث</span>
+        <div class="stat-icon-wrap"><i class="ri-time-line"></i></div>
+      </div>
+      {% if items %}
+        {% set latest = items | sort(attribute='0.last_updated', reverse=True) | first %}
+        <div class="stat-value" style="font-size:1rem;margin-top:4px;">
+          {{ latest[0].last_updated.strftime('%d/%m/%Y') }}
+        </div>
+        <div class="stat-sub">{{ latest[0].last_updated.strftime('%H:%M') }}</div>
+      {% else %}
+        <div class="stat-value" style="font-size:1.2rem;">—</div>
+        <div class="stat-sub">لا يوجد</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── INVENTORY CARDS ── -->
+<div class="card-shad mb-4">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-box-3-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">المخزون الحالي</div>
+        <div class="card-desc">الكميات المتاحة لكل منتج</div>
+      </div>
+    </div>
+  </div>
+
+  {% if items %}
+  <div class="card-content">
+    <div class="row g-3">
+      {% for inv, product in items %}
+      <div class="col-lg-4 col-md-6">
+        <div style="
+          padding:18px 20px;
+          background:var(--bg-subtle);
+          border:1px solid var(--border);
+          border-radius:var(--radius-lg);
+          transition:border-color .15s, box-shadow .15s;"
+          class="inv-card">
+
+          <!-- Product name -->
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="
+                width:36px;height:36px;border-radius:var(--radius-sm);
+                background:var(--gold-muted);border:1px solid hsl(38 65% 80%);
+                display:flex;align-items:center;justify-content:center;
+                font-size:1rem;color:var(--gold);">
+                <i class="ri-cup-line"></i>
+              </div>
+              <div>
+                <div style="font-size:0.9375rem;font-weight:600;color:var(--fg);">{{ product.name }}</div>
+                <div style="font-size:0.72rem;color:var(--fg-muted);">
+                  آخر تحديث: {{ inv.last_updated.strftime('%d/%m/%Y') }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quantities -->
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <div style="
+              flex:1;padding:10px 12px;text-align:center;
+              background:var(--card);border:1px solid var(--border);
+              border-radius:var(--radius-sm);">
+              <div style="font-size:1.2rem;font-weight:700;color:{% if inv.quantity_kg <= 0 %}var(--destructive){% elif inv.quantity_kg < 10 %}var(--warning){% else %}var(--fg){% endif %};">
+                {{ "{:,.1f}".format(inv.quantity_kg) }}
+              </div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);margin-top:2px;">
+                كيلو
+              </div>
+            </div>
+            <div style="
+              flex:1;padding:10px 12px;text-align:center;
+              background:var(--card);border:1px solid var(--border);
+              border-radius:var(--radius-sm);">
+              <div style="font-size:1.2rem;font-weight:700;color:{% if inv.quantity_pack <= 0 %}var(--destructive){% elif inv.quantity_pack < 5 %}var(--warning){% else %}var(--fg){% endif %};">
+                {{ "{:,.0f}".format(inv.quantity_pack) }}
+              </div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);margin-top:2px;">
+                عبوة
+              </div>
+            </div>
+          </div>
+
+          <!-- Low stock warning -->
+          {% if inv.quantity_kg <= 0 and inv.quantity_pack <= 0 %}
+          <div style="
+            display:flex;align-items:center;gap:6px;
+            padding:7px 10px;
+            background:var(--destructive-muted);
+            border:1px solid hsl(0 72% 88%);
+            border-radius:var(--radius-sm);
+            margin-bottom:12px;">
+            <i class="ri-error-warning-line" style="color:var(--destructive);font-size:0.9rem;"></i>
+            <span style="font-size:0.75rem;color:var(--destructive);font-weight:500;">نفذ المخزون</span>
+          </div>
+          {% elif inv.quantity_kg < 10 or inv.quantity_pack < 5 %}
+          <div style="
+            display:flex;align-items:center;gap:6px;
+            padding:7px 10px;
+            background:var(--warning-muted);
+            border:1px solid hsl(38 92% 80%);
+            border-radius:var(--radius-sm);
+            margin-bottom:12px;">
+            <i class="ri-alert-line" style="color:var(--warning);font-size:0.9rem;"></i>
+            <span style="font-size:0.75rem;color:hsl(38 80% 38%);font-weight:500;">مخزون منخفض</span>
+          </div>
+          {% endif %}
+
+          <!-- Adjust button -->
+          <button onclick="openAdjust('{{ product.id }}','{{ product.name }}','{{ product.unit_type }}')"
+                  class="btn-shad btn-outline btn-sm"
+                  style="width:100%;justify-content:center;">
+            <i class="ri-equalizer-line"></i> تعديل
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-box-3-line"></i></div>
+    <h4>لا يوجد مخزون</h4>
+    <p>لم يتم تسجيل أي كميات بعد. ابدأ بشراء من المصنع.</p>
+    <a href="{{ url_for('factory.new_order') }}" class="btn-shad btn-default btn-sm">
+      <i class="ri-store-2-line"></i> شراء من المصنع
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── MOVEMENTS TABLE ── -->
+<div class="card-shad">
+  <div class="card-header">
+    <div class="card-header-left">
+      <i class="ri-arrow-up-down-line" style="color:var(--gold);font-size:1.05rem;"></i>
+      <div>
+        <div class="card-title">حركة المخزون</div>
+        <div class="card-desc">آخر {{ movements | length }} حركة وارد وصادر</div>
+      </div>
+    </div>
+  </div>
+
+  {% if movements %}
+  <div style="overflow-x:auto;">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>النوع</th>
+          <th>المنتج</th>
+          <th>الكمية</th>
+          <th>المرجع</th>
+          <th>التاريخ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+        <tr>
+          <td>
+            {% if m.type == 'in' %}
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div style="
+                width:24px;height:24px;border-radius:50%;
+                background:var(--success-muted);
+                display:flex;align-items:center;justify-content:center;">
+                <i class="ri-arrow-down-line" style="font-size:0.75rem;color:var(--success);"></i>
+              </div>
+              <span style="font-size:0.8125rem;font-weight:500;color:var(--success);">وارد</span>
+            </div>
+            {% else %}
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div style="
+                width:24px;height:24px;border-radius:50%;
+                background:var(--destructive-muted);
+                display:flex;align-items:center;justify-content:center;">
+                <i class="ri-arrow-up-line" style="font-size:0.75rem;color:var(--destructive);"></i>
+              </div>
+              <span style="font-size:0.8125rem;font-weight:500;color:var(--destructive);">صادر</span>
+            </div>
+            {% endif %}
+          </td>
+          <td style="font-weight:500;font-size:0.875rem;">{{ m.product }}</td>
+          <td>
+            <span class="money {% if m.type=='in' %}money-green{% else %}money-red{% endif %}">
+              {{ '+' if m.type=='in' else '−' }}{{ "{:,.1f}".format(m.quantity) }}
+            </span>
+            <span class="badge badge-{% if m.unit_type=='kg' %}kg{% else %}pack{% endif %}" style="margin-right:4px;">
+              {{ 'كيلو' if m.unit_type=='kg' else 'عبوة' }}
+            </span>
+          </td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;">{{ m.ref }}</td>
+          <td style="color:var(--fg-muted);font-size:0.8125rem;">
+            {{ m.date.strftime('%d/%m/%Y') }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="ri-arrow-up-down-line"></i></div>
+    <h4>لا توجد حركات</h4>
+    <p>لم يتم تسجيل أي حركات مخزون بعد</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── ADJUST MODAL ── -->
+<div id="adjust-modal" style="
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.45);
+  z-index:200;align-items:center;justify-content:center;
+  backdrop-filter:blur(4px);">
+  <div id="adjust-modal-inner" style="
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius-lg);
+    padding:28px;
+    width:100%;max-width:420px;
+    box-shadow:var(--shadow-md);
+    margin:16px;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div>
+        <div style="font-size:1rem;font-weight:600;color:var(--fg);">تعديل يدوي للمخزون</div>
+        <div id="adjust-product-name" style="font-size:0.8125rem;color:var(--fg-muted);margin-top:2px;"></div>
+      </div>
+      <button onclick="closeAdjust()" class="btn-shad btn-ghost btn-xs">
+        <i class="ri-close-line"></i>
+      </button>
+    </div>
+
+    <form method="POST" action="{{ url_for('inventory.adjust') }}">
+      <input type="hidden" name="product_id" id="adjust-product-id">
+
+      <div class="form-row">
+        <label class="form-label">المنتج</label>
+        <select name="product_id" id="adjust-product-sel" class="select-shad">
+          {% for inv, product in items %}
+          <option value="{{ product.id }}">{{ product.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-sm-6 form-row">
+          <label class="form-label">نوع الوحدة</label>
+          <select name="unit_type" id="adjust-unit" class="select-shad">
+            <option value="kg">كيلو</option>
+            <option value="pack">عبوة</option>
+          </select>
+        </div>
+        <div class="col-sm-6 form-row">
+          <label class="form-label">
+            الكمية <span style="color:var(--destructive)">*</span>
+          </label>
+          <input type="number" name="quantity" step="0.01" min="0.01"
+                 placeholder="0.00" class="input-shad" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label">العملية</label>
+        <div style="display:flex;gap:8px;">
+          <label style="
+            flex:1;display:flex;align-items:center;gap:8px;
+            padding:10px 14px;
+            border:1px solid var(--border);
+            border-radius:var(--radius-sm);
+            cursor:pointer;" id="lbl-add">
+            <input type="radio" name="operation" value="add"
+                   id="radio-add" checked
+                   style="accent-color:var(--success);">
+            <div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--success);">إضافة</div>
+              <div style="font-size:0.72rem;color:var(--fg-muted);">زيادة المخزون</div>
+            </div>
+          </label>
+          <label style="
+            flex:1;display:flex;align-items:center;gap:8px;
+            padding:10px 14px;
+            border:1px solid var(--border);
+            border-radius:var(--radius-sm);
+            cursor:pointer;" id="lbl-sub">
+            <input type="radio" name="operation" value="subtract"
+                   id="radio-sub"
+                   style="accent-color:var(--destructive);">
+            <div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--destructive);">خصم</div>
+              <div style="font-size:0.72rem;color:var(--fg-muted);">تقليل المخزون</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button type="submit" class="btn-shad btn-default" style="flex:1;">
+          <i class="ri-check-line"></i> تطبيق التعديل
+        </button>
+        <button type="button" onclick="closeAdjust()" class="btn-shad btn-outline">
+          إلغاء
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openAdjust(productId, productName, unitType) {
+  const modal = document.getElementById('adjust-modal');
+  const sel   = document.getElementById('adjust-product-sel');
+  const unit  = document.getElementById('adjust-unit');
+  const label = document.getElementById('adjust-product-name');
+
+  if (productId) {
+    sel.value   = productId;
+    label.textContent = productName || '';
+  } else {
+    label.textContent = 'اختر المنتج من القائمة';
+  }
+  if (unitType) unit.value = unitType;
+
+  modal.style.display = 'flex';
+  gsap.from(document.getElementById('adjust-modal-inner'), {
+    y: 16, opacity: 0, duration: 0.25, ease: 'power2.out'
+  });
+}
+
+function closeAdjust() {
+  gsap.to(document.getElementById('adjust-modal-inner'), {
+    y: 10, opacity: 0, duration: 0.2,
+    onComplete: () => {
+      document.getElementById('adjust-modal').style.display = 'none';
+    }
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeAdjust();
+});
+
+/* ── Radio highlight ── */
+document.addEventListener('DOMContentLoaded', () => {
+  const radAdd = document.getElementById('radio-add');
+  const radSub = document.getElementById('radio-sub');
+  const lblAdd = document.getElementById('lbl-add');
+  const lblSub = document.getElementById('lbl-sub');
+
+  function updateOp() {
+    if (radAdd.checked) {
+      lblAdd.style.borderColor = 'var(--success)';
+      lblAdd.style.background  = 'var(--success-muted)';
+      lblSub.style.borderColor = 'var(--border)';
+      lblSub.style.background  = 'transparent';
+    } else {
+      lblSub.style.borderColor = 'var(--destructive)';
+      lblSub.style.background  = 'var(--destructive-muted)';
+      lblAdd.style.borderColor = 'var(--border)';
+      lblAdd.style.background  = 'transparent';
+    }
+  }
+
+  radAdd.addEventListener('change', updateOp);
+  radSub.addEventListener('change', updateOp);
+  updateOp();
+
+  /* ── Inv card hover ── */
+  document.querySelectorAll('.inv-card').forEach(card => {
+    card.addEventListener('mouseenter', () => {
+      card.style.borderColor = 'var(--border-strong)';
+      card.style.boxShadow   = 'var(--shadow-md)';
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.borderColor = 'var(--border)';
+      card.style.boxShadow   = 'none';
+    });
+  });
+});
+</script>
+{% endblock %}
